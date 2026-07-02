@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Travel Atlas</title>
+  <script src="https://www.gstatic.com/charts/loader.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17202e;
+      --muted: #687385;
+      --line: #dfe5ef;
+      --paper: #f6f8fb;
+      --panel: rgba(255, 255, 255, 0.9);
+      --blue: #2563eb;
+      --blue-soft: #e8f0ff;
+      --green: #10b981;
+      --coral: #f97359;
+      --sun: #f6c846;
+      --navy: #0f1b33;
+      --map-empty: #e2e8f2;
+      --shadow: 0 18px 48px rgba(24, 35, 53, 0.12);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        linear-gradient(135deg, rgba(37, 99, 235, 0.09), rgba(16, 185, 129, 0.08) 42%, rgba(249, 115, 89, 0.08)),
+        radial-gradient(circle at top left, rgba(246, 200, 70, 0.16), transparent 28%),
+        var(--paper);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 22px clamp(18px, 4vw, 48px) 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: conic-gradient(from 190deg, var(--green), var(--blue), var(--coral), var(--sun), var(--green));
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.22);
+      flex: 0 0 auto;
+    }
+
+    .mark svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 34px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .tool-button,
+    .primary-button {
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 13px;
+      border-radius: 8px;
+      border: 1px solid rgba(23, 32, 46, 0.09);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink);
+      box-shadow: 0 8px 20px rgba(24, 35, 53, 0.08);
+      white-space: nowrap;
+    }
+
+    .primary-button {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+
+    .icon {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: 0 0 auto;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(330px, 390px);
+      gap: 18px;
+      padding: 10px clamp(18px, 4vw, 48px) 34px;
+      min-height: 0;
+    }
+
+    .map-shell,
+    .panel {
+      border: 1px solid rgba(23, 32, 46, 0.08);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      border-radius: 8px;
+      min-width: 0;
+    }
+
+    .map-shell {
+      display: grid;
+      grid-template-rows: auto minmax(360px, 1fr) auto;
+      overflow: hidden;
+    }
+
+    .map-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 20px 22px 0;
+    }
+
+    .map-header h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .map-header p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .score {
+      text-align: right;
+      flex: 0 0 auto;
+    }
+
+    .score strong {
+      display: block;
+      font-size: clamp(30px, 4vw, 46px);
+      line-height: 0.95;
+      color: var(--blue);
+      letter-spacing: 0;
+    }
+
+    .score span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    #map {
+      width: 100%;
+      min-height: 360px;
+      height: 100%;
+      padding: 4px 10px 0;
+    }
+
+    .map-loading {
+      min-height: 360px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 22px 20px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .legend-track {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 220px;
+    }
+
+    .swatch {
+      width: 76px;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--map-empty), var(--blue));
+      border: 1px solid rgba(23, 32, 46, 0.08);
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 520px;
+      max-height: calc(100vh - 112px);
+    }
+
+    .panel-head {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    #search {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px 0 39px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      outline: 0;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    #search:focus {
+      border-color: rgba(37, 99, 235, 0.55);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+    }
+
+    .quick-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .chip {
+      height: 32px;
+      flex: 0 0 auto;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--muted);
+    }
+
+    .chip.active {
+      color: var(--blue);
+      background: var(--blue-soft);
+      border-color: rgba(37, 99, 235, 0.28);
+    }
+
+    .country-list {
+      overflow: auto;
+      padding: 8px;
+      scrollbar-width: thin;
+    }
+
+    .country-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 24px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 11px 10px;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+    }
+
+    .country-row:hover {
+      background: rgba(37, 99, 235, 0.06);
+    }
+
+    .country-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--blue);
+    }
+
+    .country-name {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .country-name strong {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    .country-name span,
+    .region {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .visited-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--map-empty);
+    }
+
+    .country-row.selected .visited-dot {
+      background: var(--green);
+      box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.12);
+    }
+
+    .empty {
+      padding: 32px 18px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%) translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--navy);
+      color: #fff;
+      box-shadow: 0 14px 34px rgba(15, 27, 51, 0.25);
+      transition: opacity 180ms ease, transform 180ms ease;
+      z-index: 10;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 980px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .panel {
+        max-height: none;
+        min-height: 440px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .toolbar {
+        width: 100%;
+        justify-content: stretch;
+      }
+
+      .tool-button,
+      .primary-button {
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+
+      .map-header {
+        flex-direction: column;
+      }
+
+      .score {
+        text-align: left;
+      }
+
+      .legend {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .legend-track {
+        min-width: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 13.5C5.8 7.3 10 4 16.8 4c1.4 0 2.5 1.1 2.5 2.5 0 6.8-3.3 11-9.5 12.8l-1.9-4-3.9-1.8Z"></path>
+            <path d="M13.5 7.5h3"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>Travel Atlas</h1>
+          <p class="subtitle">勾选去过的国家，地图会自动点亮，链接可直接分享。</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button class="tool-button" id="clearBtn" type="button" title="清空选择">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v5"></path><path d="M14 11v5"></path></svg>
+          清空
+        </button>
+        <button class="primary-button" id="shareBtn" type="button" title="复制分享链接">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"></path><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"></path></svg>
+          复制链接
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="map-shell" aria-label="世界地图">
+        <div class="map-header">
+          <div>
+            <h2>我的世界足迹</h2>
+            <p>点击地图上的国家也可以切换点亮状态；右侧可按地区筛选和搜索。</p>
+          </div>
+          <div class="score">
+            <strong id="visitedCount">0</strong>
+            <span id="visitedMeta">已点亮 0%</span>
+          </div>
+        </div>
+        <div id="map" class="map-loading">地图加载中...</div>
+        <div class="legend">
+          <span>世界地图</span>
+          <div class="legend-track">
+            <span>未去过</span>
+            <span class="swatch" aria-hidden="true"></span>
+            <span>已去过</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel" aria-label="国家选择">
+        <div class="panel-head">
+          <div class="search-wrap">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.3-4.3"></path><circle cx="11" cy="11" r="7"></circle></svg>
+            <input id="search" type="search" placeholder="搜索国家、地区或代码" autocomplete="off">
+          </div>
+          <div class="quick-row" id="regionFilters" aria-label="地区筛选"></div>
+        </div>
+        <div class="country-list" id="countryList"></div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const countries = [
+      { code: "AF", name: "阿富汗", english: "Afghanistan", region: "亚洲" },
+      { code: "AL", name: "阿尔巴尼亚", english: "Albania", region: "欧洲" },
+      { code: "DZ", name: "阿尔及利亚", english: "Algeria", region: "非洲" },
+      { code: "AD", name: "安道尔", english: "Andorra", region: "欧洲" },
+      { code: "AO", name: "安哥拉", english: "Angola", region: "非洲" },
+      { code: "AG", name: "安提瓜和巴布达", english: "Antigua and Barbuda", region: "北美洲" },
+      { code: "AR", name: "阿根廷", english: "Argentina", region: "南美洲" },
+      { code: "AM", name: "亚美尼亚", english: "Armenia", region: "亚洲" },
+      { code: "AU", name: "澳大利亚", english: "Australia", region: "大洋洲" },
+      { code: "AT", name: "奥地利", english: "Austria", region: "欧洲" },
+      { code: "AZ", name: "阿塞拜疆", english: "Azerbaijan", region: "亚洲" },
+      { code: "BS", name: "巴哈马", english: "Bahamas", region: "北美洲" },
+      { code: "BH", name: "巴林", english: "Bahrain", region: "亚洲" },
+      { code: "BD", name: "孟加拉国", english: "Bangladesh", region: "亚洲" },
+      { code: "BB", name: "巴巴多斯", english: "Barbados", region: "北美洲" },
+      { code: "BY", name: "白俄罗斯", english: "Belarus", region: "欧洲" },
+      { code: "BE", name: "比利时", english: "Belgium", region: "欧洲" },
+      { code: "BZ", name: "伯利兹", english: "Belize", region: "北美洲" },
+      { code: "BJ", name: "贝宁", english: "Benin", region: "非洲" },
+      { code: "BT", name: "不丹", english: "Bhutan", region: "亚洲" },
+      { code: "BO", name: "玻利维亚", english: "Bolivia", region: "南美洲" },
+      { code: "BA", name: "波黑", english: "Bosnia and Herzegovina", region: "欧洲" },
+      { code: "BW", name: "博茨瓦纳", english: "Botswana", region: "非洲" },
+      { code: "BR", name: "巴西", english: "Brazil", region: "南美洲" },
+      { code: "BN", name: "文莱", english: "Brunei", region: "亚洲" },
+      { code: "BG", name: "保加利亚", english: "Bulgaria", region: "欧洲" },
+      { code: "BF", name: "布基纳法索", english: "Burkina Faso", region: "非洲" },
+      { code: "BI", name: "布隆迪", english: "Burundi", region: "非洲" },
+      { code: "CV", name: "佛得角", english: "Cabo Verde", region: "非洲" },
+      { code: "KH", name: "柬埔寨", english: "Cambodia", region: "亚洲" },
+      { code: "CM", name: "喀麦隆", english: "Cameroon", region: "非洲" },
+      { code: "CA", name: "加拿大", english: "Canada", region: "北美洲" },
+      { code: "CF", name: "中非共和国", english: "Central African Republic", region: "非洲" },
+      { code: "TD", name: "乍得", english: "Chad", region: "非洲" },
+      { code: "CL", name: "智利", english: "Chile", region: "南美洲" },
+      { code: "CN", name: "中国", english: "China", region: "亚洲" },
+      { code: "CO", name: "哥伦比亚", english: "Colombia", region: "南美洲" },
+      { code: "KM", name: "科摩罗", english: "Comoros", region: "非洲" },
+      { code: "CG", name: "刚果共和国", english: "Republic of the Congo", region: "非洲" },
+      { code: "CD", name: "刚果（金）", english: "Democratic Republic of the Congo", region: "非洲" },
+      { code: "CR", name: "哥斯达黎加", english: "Costa Rica", region: "北美洲" },
+      { code: "CI", name: "科特迪瓦", english: "Cote d'Ivoire", region: "非洲" },
+      { code: "HR", name: "克罗地亚", english: "Croatia", region: "欧洲" },
+      { code: "CU", name: "古巴", english: "Cuba", region: "北美洲" },
+      { code: "CY", name: "塞浦路斯", english: "Cyprus", region: "亚洲" },
+      { code: "CZ", name: "捷克", english: "Czechia", region: "欧洲" },
+      { code: "DK", name: "丹麦", english: "Denmark", region: "欧洲" },
+      { code: "DJ", name: "吉布提", english: "Djibouti", region: "非洲" },
+      { code: "DM", name: "多米尼克", english: "Dominica", region: "北美洲" },
+      { code: "DO", name: "多米尼加", english: "Dominican Republic", region: "北美洲" },
+      { code: "EC", name: "厄瓜多尔", english: "Ecuador", region: "南美洲" },
+      { code: "EG", name: "埃及", english: "Egypt", region: "非洲" },
+      { code: "SV", name: "萨尔瓦多", english: "El Salvador", region: "北美洲" },
+      { code: "GQ", name: "赤道几内亚", english: "Equatorial Guinea", region: "非洲" },
+      { code: "ER", name: "厄立特里亚", english: "Eritrea", region: "非洲" },
+      { code: "EE", name: "爱沙尼亚", english: "Estonia", region: "欧洲" },
+      { code: "SZ", name: "斯威士兰", english: "Eswatini", region: "非洲" },
+      { code: "ET", name: "埃塞俄比亚", english: "Ethiopia", region: "非洲" },
+      { code: "FJ", name: "斐济", english: "Fiji", region: "大洋洲" },
+      { code: "FI", name: "芬兰", english: "Finland", region: "欧洲" },
+      { code: "FR", name: "法国", english: "France", region: "欧洲" },
+      { code: "GA", name: "加蓬", english: "Gabon", region: "非洲" },
+      { code: "GM", name: "冈比亚", english: "Gambia", region: "非洲" },
+      { code: "GE", name: "格鲁吉亚", english: "Georgia", region: "亚洲" },
+      { code: "DE", name: "德国", english: "Germany", region: "欧洲" },
+      { code: "GH", name: "加纳", english: "Ghana", region: "非洲" },
+      { code: "GR", name: "希腊", english: "Greece", region: "欧洲" },
+      { code: "GD", name: "格林纳达", english: "Grenada", region: "北美洲" },
+      { code: "GT", name: "危地马拉", english: "Guatemala", region: "北美洲" },
+      { code: "GN", name: "几内亚", english: "Guinea", region: "非洲" },
+      { code: "GW", name: "几内亚比绍", english: "Guinea-Bissau", region: "非洲" },
+      { code: "GY", name: "圭亚那", english: "Guyana", region: "南美洲" },
+      { code: "HT", name: "海地", english: "Haiti", region: "北美洲" },
+      { code: "HN", name: "洪都拉斯", english: "Honduras", region: "北美洲" },
+      { code: "HU", name: "匈牙利", english: "Hungary", region: "欧洲" },
+      { code: "IS", name: "冰岛", english: "Iceland", region: "欧洲" },
+      { code: "IN", name: "印度", english: "India", region: "亚洲" },
+      { code: "ID", name: "印度尼西亚", english: "Indonesia", region: "亚洲" },
+      { code: "IR", name: "伊朗", english: "Iran", region: "亚洲" },
+      { code: "IQ", name: "伊拉克", english: "Iraq", region: "亚洲" },
+      { code: "IE", name: "爱尔兰", english: "Ireland", region: "欧洲" },
+      { code: "IL", name: "以色列", english: "Israel", region: "亚洲" },
+      { code: "IT", name: "意大利", english: "Italy", region: "欧洲" },
+      { code: "JM", name: "牙买加", english: "Jamaica", region: "北美洲" },
+      { code: "JP", name: "日本", english: "Japan", region: "亚洲" },
+      { code: "JO", name: "约旦", english: "Jordan", region: "亚洲" },
+      { code: "KZ", name: "哈萨克斯坦", english: "Kazakhstan", region: "亚洲" },
+      { code: "KE", name: "肯尼亚", english: "Kenya", region: "非洲" },
+      { code: "KI", name: "基里巴斯", english: "Kiribati", region: "大洋洲" },
+      { code: "KW", name: "科威特", english: "Kuwait", region: "亚洲" },
+      { code: "KG", name: "吉尔吉斯斯坦", english: "Kyrgyzstan", region: "亚洲" },
+      { code: "LA", name: "老挝", english: "Laos", region: "亚洲" },
+      { code: "LV", name: "拉脱维亚", english: "Latvia", region: "欧洲" },
+      { code: "LB", name: "黎巴嫩", english: "Lebanon", region: "亚洲" },
+      { code: "LS", name: "莱索托", english: "Lesotho", region: "非洲" },
+      { code: "LR", name: "利比里亚", english: "Liberia", region: "非洲" },
+      { code: "LY", name: "利比亚", english: "Libya", region: "非洲" },
+      { code: "LI", name: "列支敦士登", english: "Liechtenstein", region: "欧洲" },
+      { code: "LT", name: "立陶宛", english: "Lithuania", region: "欧洲" },
+      { code: "LU", name: "卢森堡", english: "Luxembourg", region: "欧洲" },
+      { code: "MG", name: "马达加斯加", english: "Madagascar", region: "非洲" },
+      { code: "MW", name: "马拉维", english: "Malawi", region: "非洲" },
+      { code: "MY", name: "马来西亚", english: "Malaysia", region: "亚洲" },
+      { code: "MV", name: "马尔代夫", english: "Maldives", region: "亚洲" },
+      { code: "ML", name: "马里", english: "Mali", region: "非洲" },
+      { code: "MT", name: "马耳他", english: "Malta", region: "欧洲" },
+      { code: "MH", name: "马绍尔群岛", english: "Marshall Islands", region: "大洋洲" },
+      { code: "MR", name: "毛里塔尼亚", english: "Mauritania", region: "非洲" },
+      { code: "MU", name: "毛里求斯", english: "Mauritius", region: "非洲" },
+      { code: "MX", name: "墨西哥", english: "Mexico", region: "北美洲" },
+      { code: "FM", name: "密克罗尼西亚", english: "Micronesia", region: "大洋洲" },
+      { code: "MD", name: "摩尔多瓦", english: "Moldova", region: "欧洲" },
+      { code: "MC", name: "摩纳哥", english: "Monaco", region: "欧洲" },
+      { code: "MN", name: "蒙古", english: "Mongolia", region: "亚洲" },
+      { code: "ME", name: "黑山", english: "Montenegro", region: "欧洲" },
+      { code: "MA", name: "摩洛哥", english: "Morocco", region: "非洲" },
+      { code: "MZ", name: "莫桑比克", english: "Mozambique", region: "非洲" },
+      { code: "MM", name: "缅甸", english: "Myanmar", region: "亚洲" },
+      { code: "NA", name: "纳米比亚", english: "Namibia", region: "非洲" },
+      { code: "NR", name: "瑙鲁", english: "Nauru", region: "大洋洲" },
+      { code: "NP", name: "尼泊尔", english: "Nepal", region: "亚洲" },
+      { code: "NL", name: "荷兰", english: "Netherlands", region: "欧洲" },
+      { code: "NZ", name: "新西兰", english: "New Zealand", region: "大洋洲" },
+      { code: "NI", name: "尼加拉瓜", english: "Nicaragua", region: "北美洲" },
+      { code: "NE", name: "尼日尔", english: "Niger", region: "非洲" },
+      { code: "NG", name: "尼日利亚", english: "Nigeria", region: "非洲" },
+      { code: "KP", name: "朝鲜", english: "North Korea", region: "亚洲" },
+      { code: "MK", name: "北马其顿", english: "North Macedonia", region: "欧洲" },
+      { code: "NO", name: "挪威", english: "Norway", region: "欧洲" },
+      { code: "OM", name: "阿曼", english: "Oman", region: "亚洲" },
+      { code: "PK", name: "巴基斯坦", english: "Pakistan", region: "亚洲" },
+      { code: "PW", name: "帕劳", english: "Palau", region: "大洋洲" },
+      { code: "PS", name: "巴勒斯坦", english: "Palestine", region: "亚洲" },
+      { code: "PA", name: "巴拿马", english: "Panama", region: "北美洲" },
+      { code: "PG", name: "巴布亚新几内亚", english: "Papua New Guinea", region: "大洋洲" },
+      { code: "PY", name: "巴拉圭", english: "Paraguay", region: "南美洲" },
+      { code: "PE", name: "秘鲁", english: "Peru", region: "南美洲" },
+      { code: "PH", name: "菲律宾", english: "Philippines", region: "亚洲" },
+      { code: "PL", name: "波兰", english: "Poland", region: "欧洲" },
+      { code: "PT", name: "葡萄牙", english: "Portugal", region: "欧洲" },
+      { code: "QA", name: "卡塔尔", english: "Qatar", region: "亚洲" },
+      { code: "RO", name: "罗马尼亚", english: "Romania", region: "欧洲" },
+      { code: "RU", name: "俄罗斯", english: "Russia", region: "欧洲" },
+      { code: "RW", name: "卢旺达", english: "Rwanda", region: "非洲" },
+      { code: "KN", name: "圣基茨和尼维斯", english: "Saint Kitts and Nevis", region: "北美洲" },
+      { code: "LC", name: "圣卢西亚", english: "Saint Lucia", region: "北美洲" },
+      { code: "VC", name: "圣文森特和格林纳丁斯", english: "Saint Vincent and the Grenadines", region: "北美洲" },
+      { code: "WS", name: "萨摩亚", english: "Samoa", region: "大洋洲" },
+      { code: "SM", name: "圣马力诺", english: "San Marino", region: "欧洲" },
+      { code: "ST", name: "圣多美和普林西比", english: "Sao Tome and Principe", region: "非洲" },
+      { code: "SA", name: "沙特阿拉伯", english: "Saudi Arabia", region: "亚洲" },
+      { code: "SN", name: "塞内加尔", english: "Senegal", region: "非洲" },
+      { code: "RS", name: "塞尔维亚", english: "Serbia", region: "欧洲" },
+      { code: "SC", name: "塞舌尔", english: "Seychelles", region: "非洲" },
+      { code: "SL", name: "塞拉利昂", english: "Sierra Leone", region: "非洲" },
+      { code: "SG", name: "新加坡", english: "Singapore", region: "亚洲" },
+      { code: "SK", name: "斯洛伐克", english: "Slovakia", region: "欧洲" },
+      { code: "SI", name: "斯洛文尼亚", english: "Slovenia", region: "欧洲" },
+      { code: "SB", name: "所罗门群岛", english: "Solomon Islands", region: "大洋洲" },
+      { code: "SO", name: "索马里", english: "Somalia", region: "非洲" },
+      { code: "ZA", name: "南非", english: "South Africa", region: "非洲" },
+      { code: "KR", name: "韩国", english: "South Korea", region: "亚洲" },
+      { code: "SS", name: "南苏丹", english: "South Sudan", region: "非洲" },
+      { code: "ES", name: "西班牙", english: "Spain", region: "欧洲" },
+      { code: "LK", name: "斯里兰卡", english: "Sri Lanka", region: "亚洲" },
+      { code: "SD", name: "苏丹", english: "Sudan", region: "非洲" },
+      { code: "SR", name: "苏里南", english: "Suriname", region: "南美洲" },
+      { code: "SE", name: "瑞典", english: "Sweden", region: "欧洲" },
+      { code: "CH", name: "瑞士", english: "Switzerland", region: "欧洲" },
+      { code: "SY", name: "叙利亚", english: "Syria", region: "亚洲" },
+      { code: "TJ", name: "塔吉克斯坦", english: "Tajikistan", region: "亚洲" },
+      { code: "TZ", name: "坦桑尼亚", english: "Tanzania", region: "非洲" },
+      { code: "TH", name: "泰国", english: "Thailand", region: "亚洲" },
+      { code: "TL", name: "东帝汶", english: "Timor-Leste", region: "亚洲" },
+      { code: "TG", name: "多哥", english: "Togo", region: "非洲" },
+      { code: "TO", name: "汤加", english: "Tonga", region: "大洋洲" },
+      { code: "TT", name: "特立尼达和多巴哥", english: "Trinidad and Tobago", region: "北美洲" },
+      { code: "TN", name: "突尼斯", english: "Tunisia", region: "非洲" },
+      { code: "TR", name: "土耳其", english: "Turkey", region: "亚洲" },
+      { code: "TM", name: "土库曼斯坦", english: "Turkmenistan", region: "亚洲" },
+      { code: "TV", name: "图瓦卢", english: "Tuvalu", region: "大洋洲" },
+      { code: "UG", name: "乌干达", english: "Uganda", region: "非洲" },
+      { code: "UA", name: "乌克兰", english: "Ukraine", region: "欧洲" },
+      { code: "AE", name: "阿联酋", english: "United Arab Emirates", region: "亚洲" },
+      { code: "GB", name: "英国", english: "United Kingdom", region: "欧洲" },
+      { code: "US", name: "美国", english: "United States", region: "北美洲" },
+      { code: "UY", name: "乌拉圭", english: "Uruguay", region: "南美洲" },
+      { code: "UZ", name: "乌兹别克斯坦", english: "Uzbekistan", region: "亚洲" },
+      { code: "VU", name: "瓦努阿图", english: "Vanuatu", region: "大洋洲" },
+      { code: "VA", name: "梵蒂冈", english: "Vatican City", region: "欧洲" },
+      { code: "VE", name: "委内瑞拉", english: "Venezuela", region: "南美洲" },
+      { code: "VN", name: "越南", english: "Vietnam", region: "亚洲" },
+      { code: "YE", name: "也门", english: "Yemen", region: "亚洲" },
+      { code: "ZM", name: "赞比亚", english: "Zambia", region: "非洲" },
+      { code: "ZW", name: "津巴布韦", english: "Zimbabwe", region: "非洲" }
+    ];
+
+    const regions = ["全部", "亚洲", "欧洲", "非洲", "北美洲", "南美洲", "大洋洲"];
+    const state = {
+      visited: new Set(),
+      query: "",
+      region: "全部",
+      chart: null,
+      data: null
+    };
+
+    const countryList = document.querySelector("#countryList");
+    const regionFilters = document.querySelector("#regionFilters");
+    const searchInput = document.querySelector("#search");
+    const visitedCount = document.querySelector("#visitedCount");
+    const visitedMeta = document.querySelector("#visitedMeta");
+    const toast = document.querySelector("#toast");
+
+    function encodeVisited() {
+      return Array.from(state.visited).sort().join(",");
+    }
+
+    function readInitialVisited() {
+      const params = new URLSearchParams(location.hash.replace(/^#/, ""));
+      const fromHash = params.get("visited");
+      const saved = localStorage.getItem("travel-atlas-visited");
+      const raw = fromHash || saved || "";
+      const valid = new Set(countries.map((country) => country.code));
+
+      raw.split(",")
+        .map((code) => code.trim().toUpperCase())
+        .filter((code) => valid.has(code))
+        .forEach((code) => state.visited.add(code));
+    }
+
+    function persistState() {
+      const encoded = encodeVisited();
+      localStorage.setItem("travel-atlas-visited", encoded);
+      const nextUrl = `${location.pathname}${location.search}${encoded ? `#visited=${encoded}` : ""}`;
+      history.replaceState(null, "", nextUrl);
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    function filteredCountries() {
+      const query = state.query.trim().toLowerCase();
+      return countries.filter((country) => {
+        const regionMatch = state.region === "全部" || country.region === state.region;
+        const text = `${country.name} ${country.english} ${country.code} ${country.region}`.toLowerCase();
+        return regionMatch && (!query || text.includes(query));
+      });
+    }
+
+    function renderFilters() {
+      regionFilters.innerHTML = "";
+      regions.forEach((region) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `chip${region === state.region ? " active" : ""}`;
+        button.textContent = region;
+        button.addEventListener("click", () => {
+          state.region = region;
+          render();
+        });
+        regionFilters.appendChild(button);
+      });
+    }
+
+    function renderCountries() {
+      const list = filteredCountries();
+      countryList.innerHTML = "";
+
+      if (!list.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "没有匹配的国家";
+        countryList.appendChild(empty);
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      list.forEach((country) => {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = `country-row${state.visited.has(country.code) ? " selected" : ""}`;
+        row.setAttribute("aria-label", `${state.visited.has(country.code) ? "取消" : "点亮"}${country.name}`);
+        row.innerHTML = `
+          <input type="checkbox" ${state.visited.has(country.code) ? "checked" : ""} tabindex="-1" aria-hidden="true">
+          <span class="country-name">
+            <strong>${country.name}</strong>
+            <span>${country.english} · ${country.code}</span>
+          </span>
+          <span class="visited-dot" aria-hidden="true"></span>
+        `;
+        row.addEventListener("click", () => toggleCountry(country.code));
+        fragment.appendChild(row);
+      });
+      countryList.appendChild(fragment);
+    }
+
+    function renderStats() {
+      const count = state.visited.size;
+      const percent = Math.round((count / countries.length) * 100);
+      visitedCount.textContent = count;
+      visitedMeta.textContent = `已点亮 ${percent}% · 共 ${countries.length} 个国家`;
+    }
+
+    function drawMap() {
+      if (!state.chart || !window.google?.visualization) return;
+
+      state.data = new google.visualization.DataTable();
+      state.data.addColumn("string", "Country");
+      state.data.addColumn("number", "Visited");
+      state.data.addColumn({ type: "string", role: "tooltip" });
+      state.data.addRows(countries.map((country) => [
+        country.code,
+        state.visited.has(country.code) ? 1 : 0,
+        `${country.name} / ${country.english}${state.visited.has(country.code) ? "：已去过" : "：未去过"}`
+      ]));
+
+      state.chart.draw(state.data, {
+        region: "world",
+        displayMode: "regions",
+        resolution: "countries",
+        backgroundColor: "transparent",
+        datalessRegionColor: "#eef2f7",
+        defaultColor: "#e2e8f2",
+        colorAxis: {
+          values: [0, 1],
+          colors: ["#e2e8f2", "#2563eb"]
+        },
+        legend: "none",
+        tooltip: { textStyle: { fontName: "Inter", fontSize: 13 }, trigger: "focus" },
+        keepAspectRatio: true,
+        magnifyingGlass: { enable: true, zoomFactor: 7 }
+      });
+    }
+
+    function render() {
+      renderFilters();
+      renderCountries();
+      renderStats();
+      drawMap();
+    }
+
+    function toggleCountry(code) {
+      if (state.visited.has(code)) {
+        state.visited.delete(code);
+      } else {
+        state.visited.add(code);
+      }
+      persistState();
+      renderCountries();
+      renderStats();
+      drawMap();
+    }
+
+    function initMap() {
+      const mapEl = document.querySelector("#map");
+      mapEl.classList.remove("map-loading");
+      state.chart = new google.visualization.GeoChart(mapEl);
+      google.visualization.events.addListener(state.chart, "select", () => {
+        const selection = state.chart.getSelection();
+        if (!selection.length) return;
+        const code = state.data.getValue(selection[0].row, 0);
+        toggleCountry(code);
+        state.chart.setSelection([]);
+      });
+      render();
+    }
+
+    document.querySelector("#shareBtn").addEventListener("click", async () => {
+      persistState();
+      try {
+        await navigator.clipboard.writeText(location.href);
+        showToast("分享链接已复制");
+      } catch (error) {
+        const temporary = document.createElement("input");
+        temporary.value = location.href;
+        document.body.appendChild(temporary);
+        temporary.select();
+        document.execCommand("copy");
+        temporary.remove();
+        showToast("分享链接已复制");
+      }
+    });
+
+    document.querySelector("#clearBtn").addEventListener("click", () => {
+      state.visited.clear();
+      persistState();
+      render();
+      showToast("已清空");
+    });
+
+    searchInput.addEventListener("input", (event) => {
+      state.query = event.target.value;
+      renderCountries();
+    });
+
+    window.addEventListener("resize", () => {
+      clearTimeout(window.resizeMapTimer);
+      window.resizeMapTimer = setTimeout(drawMap, 120);
+    });
+
+    readInitialVisited();
+    renderFilters();
+    renderCountries();
+    renderStats();
+
+    if (window.google?.charts) {
+      google.charts.load("current", { packages: ["geochart"], mapsApiKey: "", language: "zh_CN" });
+      google.charts.setOnLoadCallback(initMap);
+    } else {
+      document.querySelector("#map").textContent = "地图组件加载失败，请联网后刷新页面。";
+    }
+  </script>
+</body>
+</html>
